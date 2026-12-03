@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ফ্রি-ফর্ম ক্লাসরুম ব্ল্যাকবোর্ড সমাধান</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+
+<style>
+:root{
+ --bg:#f4f7f6;
+ --card:#ffffff;
+ --text:#1e293b;
+ --primary:#15382e;
+ --primary-hover:#1f5243;
+ --board:#15382e;
+ --frame:#5c3a21;
+ --chalk:#f5f1df;
+ --yellow:#f1d77e;
+ --blue:#9fd0ff;
+ --green:#a6e4b8;
+ --muted:#c1d0c4;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:var(--bg);
+ color:var(--text);
+ font-family:'Hind Siliguri',sans-serif;
+ line-height:1.7;
+}
+
+/* মূল ওয়েবপেইজ (প্রশ্নপত্র অংশ) */
+.page-header{
+ background:var(--primary);
+ color:#fff;
+ padding:22px 24px;
+ text-align:center;
+ box-shadow:0 2px 10px rgba(0,0,0,.1);
+}
+.page-header h1{margin:0;font-size:clamp(22px,3vw,30px)}
+.page-header p{margin:6px 0 0;color:#d1fae5;font-size:15px}
+
+.container{
+ max-width:920px;
+ margin:28px auto;
+ padding:0 18px 60px;
+ display:flex;
+ flex-direction:column;
+ gap:20px;
+}
+
+.problem-card{
+ background:var(--card);
+ border-radius:12px;
+ padding:22px 24px;
+ box-shadow:0 4px 14px rgba(0,0,0,.06);
+ border-left:5px solid var(--primary);
+ transition:transform .2s ease, box-shadow .2s ease;
+}
+.problem-card:hover{
+ transform:translateY(-2px);
+ box-shadow:0 8px 20px rgba(0,0,0,.09);
+}
+.problem-badge{
+ display:inline-block;
+ background:#e6f4ea;
+ color:var(--primary);
+ font-size:12px;
+ font-weight:700;
+ padding:3px 10px;
+ border-radius:20px;
+ margin-bottom:8px;
+}
+.problem-text{
+ font-size:18px;
+ margin:6px 0 16px;
+ color:var(--text);
+}
+.solve-btn{
+ background:var(--primary);
+ color:#fff;
+ border:none;
+ border-radius:8px;
+ padding:10px 18px;
+ font:600 15px 'Hind Siliguri';
+ cursor:pointer;
+ display:inline-flex;
+ align-items:center;
+ gap:8px;
+ transition:background .2s ease, transform .15s ease;
+}
+.solve-btn:hover{
+ background:var(--primary-hover);
+ transform:scale(1.02);
+}
+
+/* ফুল-স্ক্রিন এক্সপ্যান্ডেবল ব্ল্যাকবোর্ড ওভারলে */
+.board-overlay{
+ position:fixed;
+ inset:0;
+ z-index:9999;
+ background:#0d211b;
+ color:var(--chalk);
+ display:flex;
+ flex-direction:column;
+ opacity:0;
+ visibility:hidden;
+ transform:scale(.94);
+ transition:opacity .32s ease, transform .32s cubic-bezier(.16,1,.3,1), visibility .32s;
+}
+.board-overlay.active{
+ opacity:1;
+ visibility:visible;
+ transform:scale(1);
+}
+
+.board{
+ flex:1;
+ min-height:0;
+ display:flex;
+ flex-direction:column;
+ background:
+  radial-gradient(ellipse at 30% 25%,#ffffff0c,transparent 65%),
+  radial-gradient(ellipse at 80% 75%,#00000025,transparent 60%),
+  var(--board);
+ border:8px solid var(--frame);
+ border-bottom:none;
+ box-shadow:inset 0 0 40px #00000060;
+}
+
+.board-header{
+ height:48px;
+ flex-shrink:0;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ padding:0 16px;
+ background:#0f2922;
+ border-bottom:1px solid #ffffff20;
+ gap:12px;
+}
+.back-btn{
+ background:#ffffff18;
+ border:1px solid #ffffff45;
+ color:var(--yellow);
+ border-radius:7px;
+ padding:5px 13px;
+ font:600 14px 'Hind Siliguri';
+ cursor:pointer;
+ display:inline-flex;
+ align-items:center;
+ gap:6px;
+}
+.back-btn:hover{background:#ffffff2c}
+.board-title{
+ font-size:15px;
+ font-weight:700;
+ color:var(--chalk);
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+}
+.page-badge{
+ background:#ffffff14;
+ border:1px solid #ffffff30;
+ color:var(--yellow);
+ font-size:12px;
+ font-weight:700;
+ padding:2px 11px;
+ border-radius:20px;
+ white-space:nowrap;
+}
+
+/* ফ্রি-ফর্ম ব্ল্যাকবোর্ড ক্যানভাস (যেকোনো বিন্দু ও Alignment-এ লেখার জায়গা) */
+.blackboard-canvas{
+ position:relative;
+ flex:1;
+ min-height:0;
+ width:100%;
+ overflow:hidden;
+ transition:opacity .35s ease, transform .35s ease;
+}
+.blackboard-canvas.wiping{
+ opacity:0;
+ transform:translateY(-8px);
+}
+
+/* প্রতিটি ফ্রি-ফর্ম নোট/ব্লক */
+.board-node{
+ position:absolute;
+ padding:4px 8px;
+ transition:opacity .3s ease;
+}
+.board-node.has-box{
+ border:1px dashed #ffffff35;
+ border-radius:8px;
+ background:#ffffff06;
+ padding:8px 12px;
+}
+.board-node.has-underline{
+ border-bottom:1px solid #ffffff35;
+ padding-bottom:6px;
+}
+
+.node-title{
+ font-size:clamp(16px, 1.45vw, 21px);
+ font-weight:700;
+ color:var(--yellow);
+ line-height:1.35;
+ margin:0;
+}
+.node-text{
+ font-size:clamp(13.5px, 1.18vw, 16px);
+ line-height:1.55;
+ color:var(--chalk);
+ margin:0;
+}
+.node-data{
+ font-size:clamp(13.5px, 1.18vw, 15.5px);
+ font-weight:600;
+ color:var(--yellow);
+ background:#ffffff0d;
+ padding:4px 10px;
+ border-radius:6px;
+ display:inline-block;
+}
+.node-math{
+ font-size:clamp(13.5px, 1.2vw, 16.5px);
+ color:var(--blue);
+}
+.node-math .katex-display{
+ margin:2px 0;
+ text-align:inherit !important;
+}
+.node-result{
+ font-size:clamp(14.5px, 1.28vw, 17.5px);
+ font-weight:700;
+ color:var(--green);
+ line-height:1.5;
+}
+.node-note{
+ font-size:clamp(12.5px, 1.05vw, 14px);
+ color:#fde68a;
+ background:#f1d77e14;
+ border-left:3px solid var(--yellow);
+ padding:5px 10px;
+ border-radius:4px;
+}
+
+/* শিক্ষার্থীদের বোঝানোর জন্য অস্থায়ী শিক্ষক-মন্তব্য (কয়েক সেকেন্ড পর মুছে যাবে) */
+.node-hint{
+ font-size:clamp(12.5px, 1.08vw, 14.5px);
+ color:#bae6fd;
+ background:#0284c728;
+ border:1px dashed #7dd3fc90;
+ border-radius:8px;
+ padding:7px 11px;
+ line-height:1.45;
+ box-shadow:0 4px 14px rgba(0,0,0,.22);
+ transition:opacity .45s ease, transform .45s ease;
+}
+.node-hint.fade-out{
+ opacity:0;
+ transform:translateY(-6px);
+ pointer-events:none;
+}
+
+.node-picture{
+ width:100%;
+ opacity:0;
+ transform:scale(.95);
+ transition:opacity .6s ease, transform .6s ease;
+}
+.node-picture.show{
+ opacity:1;
+ transform:scale(1);
+}
+.node-picture svg{
+ width:100%;
+ height:auto;
+ display:block;
+}
+.caption{
+ color:var(--muted);
+ font-size:11px;
+ margin-top:2px;
+}
+
+.typing::after{
+ content:"";
+ display:inline-block;
+ width:2px;
+ height:1em;
+ background:var(--yellow);
+ margin-left:2px;
+ vertical-align:-2px;
+ animation:blink .7s step-end infinite;
+}
+@keyframes blink{50%{opacity:0}}
+
+.board-footer{
+ height:54px;
+ flex-shrink:0;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:12px;
+ padding:0 18px;
+ background:#102b24;
+ border-top:4px solid var(--frame);
+}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.board-footer button, .board-footer select{
+ background:#ffffff12;
+ border:1px solid #ffffff40;
+ color:var(--chalk);
+ border-radius:6px;
+ padding:6px 12px;
+ font:600 13px 'Hind Siliguri';
+ cursor:pointer;
+}
+.board-footer button:hover{background:#ffffff25}
+.board-footer button:disabled{opacity:.5;cursor:not-allowed}
+.board-footer select option{background:#15382e}
+.status{color:var(--muted);font-size:12px}
+.progress{
+ width:110px;
+ height:5px;
+ background:#ffffff25;
+ border-radius:10px;
+ overflow:hidden;
+}
+.progress span{
+ display:block;
+ height:100%;
+ width:0;
+ background:var(--yellow);
+ transition:width .3s;
+}
+
+/* মোবাইল/ছোট স্ক্রিনে ওভারল্যাপ এড়াতে স্বয়ংক্রিয়ভাবে সুন্দর স্ট্যাক লেআউট */
+@media(max-width:860px){
+ .blackboard-canvas{
+  overflow-y:auto;
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+ }
+ .board-node{
+  position:static !important;
+  left:auto !important;
+  top:auto !important;
+  width:100% !important;
+ }
+}
+</style>
+</head>
+<body>
+
+<!-- মূল ওয়েবপেইজ: গাণিতিক সমস্যার তালিকা -->
+<header class="page-header">
+ <h1>পদার্থবিজ্ঞান গাণিতিক সমস্যাবলি</h1>
+ <p>যেকোনো সমস্যার সমাধান দেখতে "সমাধান দেখুন" বাটনে ক্লিক করুন</p>
+</header>
+
+<main class="container">
+ <article class="problem-card">
+  <span class="problem-badge">সমস্যা ০১ · প্রাসের গতি (ব্যাখ্যামূলক মন্তব্য ও মুক্ত বোর্ড)</span>
+  <p class="problem-text">
+   একটি বস্তুকে অনুভূমিকের সঙ্গে ৩০° কোণে ২০ মিটার/সেকেন্ড বেগে নিক্ষেপ করা হলো। বস্তুটির বেগের উপাংশ, সর্বোচ্চ উচ্চতা, উড্ডয়নকাল এবং অনুভূমিক পাল্লা নির্ণয় করো। (ধরো, g = 10 m/s²)
+  </p>
+  <button class="solve-btn" data-problem="0">▶ সমাধান দেখুন</button>
+ </article>
+
+ <article class="problem-card">
+  <span class="problem-badge">সমস্যা ০২ · খাড়া নিক্ষেপ</span>
+  <p class="problem-text">
+   একটি বলকে ভূমি থেকে খাড়া উপরের দিকে ৩০ মিটার/সেকেন্ড বেগে নিক্ষেপ করা হলো। বলটি সর্বোচ্চ কত উচ্চতায় উঠবে এবং কতক্ষণ পর ভূমিতে ফিরে আসবে? (g = 9.8 m/s²)
+  </p>
+  <button class="solve-btn" data-problem="1">▶ সমাধান দেখুন</button>
+ </article>
+
+ <article class="problem-card">
+  <span class="problem-badge">সমস্যা ০৩ · আনুভূমিক নিক্ষেপ</span>
+  <p class="problem-text">
+   ৮০ মিটার উঁচু একটি দালানের ছাদ থেকে একটি পাথরকে অনুভূমিকভাবে ১৫ মিটার/সেকেন্ড বেগে নিক্ষেপ করা হলো। পাথরটি ভূমিতে পড়তে কত সময় নেবে এবং দালান থেকে কত দূরে পড়বে? (g = 10 m/s²)
+  </p>
+  <button class="solve-btn" data-problem="2">▶ সমাধান দেখুন</button>
+ </article>
+</main>
+
+<!-- ফুল-স্ক্রিন এক্সপ্যান্ডেবল ব্ল্যাকবোর্ড -->
+<div class="board-overlay" id="boardOverlay" aria-hidden="true">
+ <div class="board">
+  <div class="board-header">
+   <button class="back-btn" id="backBtn">← ফিরে যান</button>
+   <div class="board-title" id="boardTitle">সমাধান বোর্ড</div>
+   <span class="page-badge" id="pageBadge">পৃষ্ঠা ১</span>
+  </div>
+
+  <!-- শিক্ষকের মতো যেকোনো (x, y) বিন্দু ও alignment-এ লেখার ক্যানভাস -->
+  <div class="blackboard-canvas" id="boardCanvas"></div>
+ </div>
+
+ <div class="board-footer">
+  <div class="controls">
+   <button id="play">▶ শুরু</button>
+   <button id="pause">Ⅱ Pause</button>
+   <button id="reset">↻ আবার লিখুন</button>
+   <button id="instantBtn">⚡ সব দেখুন</button>
+   <select id="speed">
+    <option value="45">ধীর গতি</option>
+    <option value="20" selected>স্বাভাবিক</option>
+    <option value="8">দ্রুত গতি</option>
+    <option value="1">অতি দ্রুত</option>
+   </select>
+  </div>
+  <div class="controls">
+   <span class="status" id="status">প্রস্তুত</span>
+   <div class="progress"><span id="bar"></span></div>
+  </div>
+ </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const overlay = $('boardOverlay');
+const boardTitle = $('boardTitle');
+const pageBadge = $('pageBadge');
+const backBtn = $('backBtn');
+const canvas = $('boardCanvas');
+const playBtn = $('play');
+const pauseBtn = $('pause');
+const resetBtn = $('reset');
+const instantBtn = $('instantBtn');
+const statusEl = $('status');
+const bar = $('bar');
+
+let speed = 20;
+let running = false;
+let paused = false;
+let finished = false;
+let instantMode = false;
+let generation = 0;
+
+let activeItems = [];
+let itemIndex = 0;
+let charIndex = 0;
+let currentPage = 1;
+let openTimer = null;
+
+let currentEl = null;
+let pauseWaiters = [];
+
+const sleep = ms => instantMode ? Promise.resolve() : new Promise(resolve => setTimeout(resolve, ms));
+
+function nextFrame(){
+ return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+}
+
+function splitCharacters(text){
+ if(typeof Intl.Segmenter !== 'undefined'){
+  const segmenter = new Intl.Segmenter('bn',{granularity:'grapheme'});
+  return [...segmenter.segment(text)].map(x=>x.segment);
+ }
+ return Array.from(text);
+}
+
+function waitIfPaused(){
+ if(!paused || instantMode) return Promise.resolve();
+ return new Promise(resolve=>pauseWaiters.push(resolve));
+}
+
+function resumeWaiters(){
+ const waiting = [...pauseWaiters];
+ pauseWaiters = [];
+ waiting.forEach(resolve=>resolve());
+}
+
+const projectileSVG = `
+<svg viewBox="0 0 520 270">
+<line x1="35" y1="235" x2="490" y2="235" stroke="#eee8d4" stroke-width="2"/>
+<path d="M35 235 Q260 -45 485 235" fill="none" stroke="#9fd0ff" stroke-width="3" stroke-dasharray="7 6"/>
+<path d="M35 235 L125 182" stroke="#a6e4b8" stroke-width="3"/>
+<line x1="260" y1="80" x2="260" y2="235" stroke="#ffffff70" stroke-dasharray="5 5"/>
+<text x="270" y="92" fill="#f1d77e" font-size="16">H</text>
+<text x="125" y="172" fill="#a6e4b8" font-size="15">u = 20 m/s</text>
+<text x="85" y="222" fill="#f1d77e" font-size="14">30°</text>
+<text x="210" y="262" fill="#9fd0ff" font-size="15">Range (R)</text>
+<circle cx="35" cy="235" r="7" fill="#f1d77e"/>
+</svg>`;
+
+const verticalSVG = `
+<svg viewBox="0 0 360 250">
+<line x1="60" y1="225" x2="300" y2="225" stroke="#eee8d4" stroke-width="2"/>
+<line x1="180" y1="225" x2="180" y2="40" stroke="#9fd0ff" stroke-width="3" stroke-dasharray="6 5"/>
+<circle cx="180" cy="225" r="8" fill="#f1d77e"/>
+<circle cx="180" cy="40" r="7" fill="#a6e4b8" fill-opacity=".4" stroke="#a6e4b8" stroke-width="2"/>
+<text x="195" y="48" fill="#a6e4b8" font-size="14">v = 0 (সর্বোচ্চ বিন্দু)</text>
+<text x="195" y="135" fill="#f1d77e" font-size="15">H</text>
+<text x="195" y="210" fill="#9fd0ff" font-size="14">u = 30 m/s</text>
+</svg>`;
+
+const horizontalThrowSVG = `
+<svg viewBox="0 0 440 250">
+<rect x="30" y="55" width="70" height="170" fill="#ffffff15" stroke="#eee8d4" stroke-width="2"/>
+<line x1="20" y1="225" x2="410" y2="225" stroke="#eee8d4" stroke-width="2"/>
+<path d="M100 55 Q240 60 350 225" fill="none" stroke="#9fd0ff" stroke-width="3" stroke-dasharray="6 5"/>
+<line x1="100" y1="55" x2="185" y2="55" stroke="#a6e4b8" stroke-width="3"/>
+<text x="125" y="44" fill="#a6e4b8" font-size="14">uₓ = 15 m/s</text>
+<text x="42" y="145" fill="#f1d77e" font-size="14">h = 80m</text>
+<text x="205" y="246" fill="#9fd0ff" font-size="14">x = ?</text>
+<circle cx="100" cy="55" r="6" fill="#f1d77e"/>
+</svg>`;
+
+/*
+ type: 'hint' -> শিক্ষার্থীদের বোঝানোর জন্য অস্থায়ী মন্তব্য।
+ এটি লেখা শেষ হওয়ার পর hold (মিলিসেকেন্ড) সময় স্ক্রিনে থাকবে এবং তারপর মুছে যাবে।
+*/
+const problemsData = [
+ {
+  boardTitle: 'সমস্যা ০১: প্রাসের গতি (মুক্ত বোর্ড বিন্যাস)',
+  items: [
+   /* --- পৃষ্ঠা ১ --- */
+   { page: 1, x: 2, y: 3, w: 30, align: 'left', type: 'title', underline: true, text: '১. চিত্র ও প্রদত্ত তথ্য' },
+   { page: 1, x: 2, y: 12, w: 30, align: 'center', type: 'image', svg: projectileSVG, caption: 'তির্যকভাবে নিক্ষিপ্ত প্রাসের গতিপথ' },
+   { page: 1, x: 2, y: 54, w: 30, align: 'center', type: 'data', text: 'u = 20 m/s  |  θ = 30°  |  g = 10 m/s²' },
+   { page: 1, x: 2, y: 66, w: 30, align: 'left', type: 'note', text: '💡 লক্ষ্য: অনুভূমিক বেগ সর্বদা ধ্রুব থাকে, কিন্তু উল্লম্ব বেগ অভিকর্ষের প্রভাবে পরিবর্তিত হয়।' },
+
+   { page: 1, x: 35, y: 3, w: 31, align: 'center', type: 'title', underline: true, text: '২. বেগের উপাংশ বিশ্লেষণ' },
+   { page: 1, x: 35, y: 13, w: 31, align: 'left', type: 'hint', hold: 2600, text: '💬 বোঝার জন্য: তির্যক বেগকে সরাসরি ব্যবহার না করে x ও y অক্ষ বরাবর ভেঙে নিচ্ছি, কারণ দুটি অক্ষের গতি স্বাধীন।' },
+   { page: 1, x: 35, y: 13, w: 31, align: 'left', type: 'text', text: 'প্রাথমিক বেগকে দুটি লম্ব উপাংশে ভাগ করি:' },
+   { page: 1, x: 35, y: 23, w: 31, align: 'center', type: 'math', text: 'u_x = u\\cos\\theta = 20\\cos30^\\circ = 10\\sqrt3\\ \\text{m/s}' },
+   { page: 1, x: 35, y: 36, w: 31, align: 'center', type: 'math', text: 'u_y = u\\sin\\theta = 20\\sin30^\\circ = 10\\ \\text{m/s}' },
+
+   { page: 1, x: 35, y: 52, w: 31, align: 'center', type: 'title', underline: true, text: '৩. সর্বোচ্চ উচ্চতা (H)' },
+   { page: 1, x: 35, y: 62, w: 31, align: 'center', type: 'hint', hold: 2500, text: '💬 কেন এই সূত্র? সর্বোচ্চ বিন্দুতে উল্লম্ব বেগ v_y = 0 হয়, তাই v_y² = u_y² - 2gH থেকে সূত্রটি এসেছে।' },
+   { page: 1, x: 35, y: 62, w: 31, align: 'center', type: 'math', text: 'H = \\frac{u^2\\sin^2\\theta}{2g} = \\frac{20^2\\times(1/2)^2}{2\\times10}' },
+   { page: 1, x: 35, y: 77, w: 31, align: 'center', type: 'result', box: true, text: '∴ সর্বোচ্চ উচ্চতা, H = 5 m' },
+
+   { page: 1, x: 69, y: 3, w: 29, align: 'right', type: 'title', underline: true, text: '৪. উড্ডয়নকাল ও পাল্লা' },
+   { page: 1, x: 69, y: 13, w: 29, align: 'right', type: 'hint', hold: 2400, text: '💬 মনে রাখো: উপরে উঠতে যে সময় লাগে, নিচে নামতেও ঠিক একই সময় লাগে (T = 2t)।' },
+   { page: 1, x: 69, y: 13, w: 29, align: 'right', type: 'math', text: 'T = \\frac{2u\\sin\\theta}{g} = \\frac{2\\times20\\times\\sin30^\\circ}{10}' },
+   { page: 1, x: 69, y: 27, w: 29, align: 'right', type: 'result', text: '∴ উড্ডয়নকাল, T = 2 s' },
+   { page: 1, x: 69, y: 38, w: 29, align: 'right', type: 'math', text: 'R = \\frac{u^2\\sin2\\theta}{g} = \\frac{20^2\\sin60^\\circ}{10}' },
+   { page: 1, x: 69, y: 53, w: 29, align: 'right', type: 'result', text: '∴ অনুভূমিক পাল্লা, R ≈ 34.64 m' },
+   { page: 1, x: 69, y: 66, w: 29, align: 'right', type: 'note', text: 'পরবর্তী পৃষ্ঠায় চূড়ান্ত সারসংক্ষেপ দেখানো হলো →' },
+
+   /* --- পৃষ্ঠা ২ --- */
+   { page: 2, x: 15, y: 10, w: 70, align: 'center', type: 'title', underline: true, text: 'চূড়ান্ত ফলাফল ও পরীক্ষার টিপস (পৃষ্ঠা ২)' },
+   { page: 2, x: 15, y: 26, w: 70, align: 'center', type: 'result', box: true, text: '১. সর্বোচ্চ উচ্চতা (H) = ৫ মিটার   |   ২. উড্ডয়নকাল (T) = ২ সেকেন্ড   |   ৩. পাল্লা (R) = ৩৪.৬৪ মিটার' },
+   { page: 2, x: 20, y: 48, w: 60, align: 'center', type: 'note', text: '💡 মনে রাখবে: নিক্ষেপ কোণ θ = 45° হলে অনুভূমিক পাল্লা সর্বোচ্চ (R_max = u²/g) হয়।' }
+  ]
+ },
+ {
+  boardTitle: 'সমস্যা ০২: খাড়া উপরের দিকে নিক্ষেপ',
+  items: [
+   { page: 1, x: 3, y: 5, w: 28, align: 'left', type: 'title', underline: true, text: '১. চিত্র ও প্রদত্ত মান' },
+   { page: 1, x: 3, y: 16, w: 28, align: 'center', type: 'image', svg: verticalSVG, caption: 'খাড়া নিক্ষিপ্ত বস্তুর গতি' },
+   { page: 1, x: 3, y: 64, w: 28, align: 'center', type: 'data', text: 'u = 30 m/s  |  v = 0  |  g = 9.8 m/s²' },
+
+   { page: 1, x: 35, y: 5, w: 32, align: 'center', type: 'title', underline: true, text: '২. সর্বোচ্চ উচ্চতা (H)' },
+   { page: 1, x: 35, y: 17, w: 32, align: 'center', type: 'hint', hold: 2500, text: '💬 এখানে সময় (t) দেওয়া নেই, তাই সময়বিহীন সূত্র v² = u² - 2gH ব্যবহার করছি।' },
+   { page: 1, x: 35, y: 17, w: 32, align: 'center', type: 'text', text: 'গতির সমীকরণ থেকে পাই:' },
+   { page: 1, x: 35, y: 27, w: 32, align: 'center', type: 'math', text: 'v^2 = u^2 - 2gH \\Rightarrow 0 = 30^2 - 2(9.8)H' },
+   { page: 1, x: 35, y: 42, w: 32, align: 'center', type: 'math', text: 'H = \\frac{900}{19.6}' },
+   { page: 1, x: 35, y: 58, w: 32, align: 'center', type: 'result', box: true, text: '∴ H ≈ 45.92 m' },
+
+   { page: 1, x: 70, y: 5, w: 27, align: 'right', type: 'title', underline: true, text: '৩. মোট বিচরণকাল (T)' },
+   { page: 1, x: 70, y: 17, w: 27, align: 'right', type: 'text', text: 'উঠতে ও নামতে মোট সময়:' },
+   { page: 1, x: 70, y: 28, w: 27, align: 'right', type: 'math', text: 'T = \\frac{2u}{g} = \\frac{2 \\times 30}{9.8}' },
+   { page: 1, x: 70, y: 44, w: 27, align: 'right', type: 'result', box: true, text: '∴ T ≈ 6.12 s' }
+  ]
+ },
+ {
+  boardTitle: 'সমস্যা ০৩: অনুভূমিকভাবে নিক্ষিপ্ত বস্তু',
+  items: [
+   { page: 1, x: 3, y: 5, w: 30, align: 'left', type: 'title', underline: true, text: '১. চিত্র ও প্রদত্ত তথ্য' },
+   { page: 1, x: 3, y: 16, w: 30, align: 'center', type: 'image', svg: horizontalThrowSVG, caption: 'ছাদ থেকে অনুভূমিক নিক্ষেপ' },
+   { page: 1, x: 3, y: 62, w: 30, align: 'center', type: 'data', text: 'h = 80 m  |  uₓ = 15 m/s  |  uᵧ = 0' },
+
+   { page: 1, x: 36, y: 5, w: 30, align: 'center', type: 'title', underline: true, text: '২. পতনকাল নির্ণয় (t)' },
+   { page: 1, x: 36, y: 17, w: 30, align: 'center', type: 'hint', hold: 2500, text: '💬 অনুভূমিকভাবে নিক্ষেপ করায় শুরুতে নিচের দিকে কোনো বেগ ছিল না, তাই u_y = 0।' },
+   { page: 1, x: 36, y: 17, w: 30, align: 'center', type: 'math', text: 'h = u_y t + \\frac{1}{2}gt^2' },
+   { page: 1, x: 36, y: 31, w: 30, align: 'center', type: 'math', text: '80 = 0 + \\frac{1}{2}\\times 10 \\times t^2 \\Rightarrow t^2 = 16' },
+   { page: 1, x: 36, y: 48, w: 30, align: 'center', type: 'result', box: true, text: '∴ পতনকাল, t = 4 s' },
+
+   { page: 1, x: 69, y: 5, w: 28, align: 'right', type: 'title', underline: true, text: '৩. অনুভূমিক দূরত্ব (x)' },
+   { page: 1, x: 69, y: 17, w: 28, align: 'right', type: 'text', text: 'অনুভূমিক দিকে ত্বরণ শূন্য:' },
+   { page: 1, x: 69, y: 28, w: 28, align: 'right', type: 'math', text: 'x = u_x \\times t = 15 \\times 4' },
+   { page: 1, x: 69, y: 45, w: 28, align: 'right', type: 'result', box: true, text: '∴ দূরত্ব, x = 60 m' }
+  ]
+ }
+];
+
+function updatePageBadge(){
+ pageBadge.textContent = `পৃষ্ঠা ${currentPage}`;
+}
+
+function createPositionedNode(item){
+ const wrapper = document.createElement('div');
+ wrapper.className = 'board-node';
+ if(item.box) wrapper.classList.add('has-box');
+ if(item.underline) wrapper.classList.add('has-underline');
+ if(item.type === 'hint') wrapper.style.zIndex = '20';
+
+ wrapper.style.left = `${item.x ?? 4}%`;
+ wrapper.style.top = `${item.y ?? 5}%`;
+ wrapper.style.width = `${item.w ?? 30}%`;
+ wrapper.style.textAlign = item.align || 'left';
+
+ canvas.appendChild(wrapper);
+ return wrapper;
+}
+
+async function renderMath(el){
+ let retries = 0;
+ while(typeof renderMathInElement !== 'function' && retries < 30){
+  await sleep(100);
+  retries++;
+ }
+ if(typeof renderMathInElement !== 'function') return false;
+
+ renderMathInElement(el,{
+  delimiters:[
+   {left:'\\[',right:'\\]',display:true},
+   {left:'\\(',right:'\\)',display:false}
+  ],
+  throwOnError:false
+ });
+ return true;
+}
+
+async function typeText(el, text, id){
+ if(instantMode){
+  el.textContent = text;
+  return id === generation;
+ }
+
+ const characters = splitCharacters(text);
+ el.classList.add('typing');
+
+ while(charIndex < characters.length){
+  if(id !== generation) return false;
+  await waitIfPaused();
+  if(id !== generation) return false;
+
+  el.appendChild(document.createTextNode(characters[charIndex]));
+  charIndex++;
+
+  await nextFrame();
+  if(id !== generation) return false;
+  await sleep(speed);
+ }
+
+ el.classList.remove('typing');
+ return id === generation;
+}
+
+/* বোর্ড মুছে পরের পৃষ্ঠায় যাওয়ার ফাংশন */
+async function wipeToPage(nextPage, id){
+ if(id !== generation) return;
+ statusEl.textContent = `বোর্ড মুছে পৃষ্ঠা ${nextPage} শুরু হচ্ছে...`;
+
+ if(!instantMode){
+  canvas.classList.add('wiping');
+  await sleep(380);
+  if(id !== generation) return;
+ }
+
+ canvas.innerHTML = '';
+ currentPage = nextPage;
+ updatePageBadge();
+
+ canvas.classList.remove('wiping');
+ await nextFrame();
+ if(!instantMode) await sleep(180);
+}
+
+function updateProgress(){
+ const total = activeItems.length;
+ if(!total) return;
+ bar.style.width = Math.min(100, (itemIndex / total) * 100) + '%';
+}
+
+async function process(){
+ const id = generation;
+
+ while(itemIndex < activeItems.length){
+  if(id !== generation) return;
+  await waitIfPaused();
+  if(id !== generation) return;
+
+  const item = activeItems[itemIndex];
+  const targetPage = item.page || 1;
+
+  // যদি আইটেমটি পরের পৃষ্ঠার হয়, তবে বোর্ড মুছে নতুন পৃষ্ঠা শুরু হবে
+  if(targetPage > currentPage){
+   await sleep(700);
+   if(id !== generation) return;
+   await wipeToPage(targetPage, id);
+   if(id !== generation) return;
+  }
+
+  if(!currentEl){
+   // '⚡ সব দেখুন' মোডে অস্থায়ী মন্তব্যগুলো দেখানোর দরকার নেই
+   if(instantMode && item.type === 'hint'){
+    itemIndex++;
+    updateProgress();
+    continue;
+   }
+
+   const wrapper = createPositionedNode(item);
+   charIndex = 0;
+
+   const alignLabel = item.align === 'center' ? 'মাঝে' : item.align === 'right' ? 'ডানে' : 'বামে';
+   statusEl.textContent = item.type === 'hint'
+    ? `শিক্ষকের ব্যাখ্যা (কিছুক্ষণ পর মুছে যাবে)...`
+    : `পৃষ্ঠা ${currentPage} · বোর্ডের ${alignLabel} অংশে লেখা হচ্ছে...`;
+
+   if(item.type === 'image'){
+    const pic = document.createElement('div');
+    pic.className = 'node-picture';
+    pic.innerHTML = item.svg;
+    if(item.caption){
+     const cap = document.createElement('div');
+     cap.className = 'caption';
+     cap.textContent = item.caption;
+     pic.appendChild(cap);
+    }
+    wrapper.appendChild(pic);
+    await nextFrame();
+    if(id !== generation) return;
+    pic.classList.add('show');
+    await sleep(350);
+   }else if(item.type === 'math'){
+    const mathEl = document.createElement('div');
+    mathEl.className = 'node-math';
+    mathEl.textContent = `\\[${item.text}\\]`;
+    wrapper.appendChild(mathEl);
+
+    await renderMath(mathEl);
+    await nextFrame();
+    if(id !== generation) return;
+    await sleep(420);
+   }else{
+    const textEl = document.createElement('div');
+    textEl.className =
+     item.type === 'title' ? 'node-title' :
+     item.type === 'data' ? 'node-data' :
+     item.type === 'result' ? 'node-result' :
+     item.type === 'note' ? 'node-note' :
+     item.type === 'hint' ? 'node-hint' : 'node-text';
+
+    wrapper.appendChild(textEl);
+    currentEl = textEl;
+
+    const done = await typeText(currentEl, item.text, id);
+    if(!done) return;
+
+    // অস্থায়ী মন্তব্য হলে নির্দিষ্ট সময় পর ফেড-আউট হয়ে মুছে যাবে
+    if(item.type === 'hint'){
+     const holdTime = item.hold ?? 2500;
+     let elapsed = 0;
+     const stepMs = 100;
+
+     while(elapsed < holdTime){
+      if(id !== generation) return;
+      if(instantMode) break;
+      await waitIfPaused();
+      if(id !== generation) return;
+      await sleep(stepMs);
+      elapsed += stepMs;
+     }
+
+     if(id !== generation) return;
+
+     if(!instantMode){
+      textEl.classList.add('fade-out');
+      await sleep(460);
+      if(id !== generation) return;
+     }
+     wrapper.remove();
+    }else{
+     await sleep(220);
+    }
+   }
+  }
+
+  currentEl = null;
+  itemIndex++;
+  updateProgress();
+ }
+
+ if(id === generation){
+  running = false;
+  paused = false;
+  finished = true;
+  instantMode = false;
+  statusEl.textContent = 'সম্পূর্ণ সমাধান লেখা শেষ ✓';
+  playBtn.disabled = false;
+  playBtn.textContent = '↻ আবার শুরু';
+  bar.style.width = '100%';
+ }
+}
+
+function start(){
+ if(running) return;
+ if(paused){ resume(); return; }
+ if(finished) resetBoardState();
+
+ running = true;
+ generation++;
+ playBtn.disabled = true;
+ playBtn.textContent = '▶ চলছে';
+ statusEl.textContent = 'বোর্ডে লেখা শুরু হচ্ছে...';
+ process();
+}
+
+function pause(){
+ if(!running) return;
+ paused = true;
+ running = false;
+ playBtn.disabled = false;
+ playBtn.textContent = '▶ Resume';
+ statusEl.textContent = 'বিরতিতে আছে';
+}
+
+function resume(){
+ if(!paused) return;
+ paused = false;
+ running = true;
+ playBtn.disabled = true;
+ playBtn.textContent = '▶ চলছে';
+ statusEl.textContent = 'আবার লেখা চলছে...';
+ resumeWaiters();
+}
+
+function resetBoardState(){
+ generation++;
+ if(openTimer){ clearTimeout(openTimer); openTimer = null; }
+
+ running = false;
+ paused = false;
+ finished = false;
+ instantMode = false;
+ resumeWaiters();
+
+ itemIndex = 0;
+ charIndex = 0;
+ currentPage = 1;
+ currentEl = null;
+
+ canvas.classList.remove('wiping');
+ canvas.innerHTML = '';
+ updatePageBadge();
+
+ bar.style.width = '0%';
+ statusEl.textContent = 'প্রস্তুত';
+ playBtn.disabled = false;
+ playBtn.textContent = '▶ শুরু';
+}
+
+function showAllInstantly(){
+ if(finished) return;
+ instantMode = true;
+ if(paused){
+  paused = false;
+  resumeWaiters();
+ }
+ if(!running){
+  running = true;
+  generation++;
+  playBtn.disabled = true;
+  process();
+ }
+}
+
+function openSolutionBoard(problemIndex){
+ const problem = problemsData[problemIndex];
+ if(!problem) return;
+
+ resetBoardState();
+ activeItems = problem.items;
+ boardTitle.textContent = problem.boardTitle;
+
+ document.body.style.overflow = 'hidden';
+ overlay.classList.add('active');
+ overlay.setAttribute('aria-hidden', 'false');
+
+ openTimer = setTimeout(() => {
+  openTimer = null;
+  if(overlay.classList.contains('active')) start();
+ }, 280);
+}
+
+function closeSolutionBoard(){
+ generation++;
+ if(openTimer){ clearTimeout(openTimer); openTimer = null; }
+
+ running = false;
+ paused = false;
+ instantMode = false;
+ resumeWaiters();
+
+ overlay.classList.remove('active');
+ overlay.setAttribute('aria-hidden', 'true');
+ document.body.style.overflow = '';
+}
+
+document.querySelectorAll('.solve-btn').forEach(btn=>{
+ btn.addEventListener('click',()=>{
+  const idx = Number(btn.dataset.problem);
+  openSolutionBoard(idx);
+ });
+});
+
+backBtn.addEventListener('click', closeSolutionBoard);
+playBtn.addEventListener('click', start);
+pauseBtn.addEventListener('click', pause);
+instantBtn.addEventListener('click', showAllInstantly);
+resetBtn.addEventListener('click', ()=>{
+ resetBoardState();
+ start();
+});
+
+$('speed').addEventListener('change', e=>{
+ speed = Number(e.target.value);
+});
+
+window.addEventListener('keydown', e=>{
+ if(e.key === 'Escape' && overlay.classList.contains('active')){
+  closeSolutionBoard();
+ }
+});
+</script>
+</body>
+</html>
